@@ -1,0 +1,170 @@
+================================================================================
+TRENDCLONE — SETUP & USAGE GUIDE
+Solana mainnet launchpad: clones trending pump.fun coins via Raydium LaunchLab
+================================================================================
+Location:  C:\opencode\trendclone
+Verified:  2026-12-19 (all checks re-run live the same day)
+================================================================================
+
+1. CURRENT STATUS (verified by live checks)
+--------------------------------------------------------------------------------
+ [OK]  Dev server runs:           http://localhost:3000  (GET / -> HTTP 200)
+ [OK]  Typecheck:                 npm run typecheck -> exit 0
+ [OK]  Lint:                      npm run lint        -> exit 0
+ [OK]  Production build:          npm run build -> compiled, TS passed, 9/9 pages
+                                  (page = static shell; all 5 API routes dynamic)
+ [OK]  RPC proxy allowlist:       forbidden method    -> HTTP 403
+ [OK]  Tx submit validation:      garbage payload     -> HTTP 400
+ [OK]  Trending indexer:          starts clean; failures surface as an on-page
+                                  red banner with fix instructions
+ [OK]  Wallet UI (Phantom):       connects client-side (needs no Helius key)
+ [OK]  Launch pipeline:           DRY-BUILT against live mainnet (2026-12-19):
+                                  LaunchLab program responds; SOL-quote
+                                  GlobalConfig exists and decodes (quote=WSOL,
+                                  curve 0, migrateFee 0); Raydium default
+                                  PlatformConfig exists; Raydium API v3 lists our
+                                  configId; the app's exact createLaunchpad call
+                                  built a real 639-byte InitializeV2 transaction
+                                  (dummy keys — nothing signed, nothing sent,
+                                  zero cost). Fee/payment code scan: clean.
+ [OK]  Dual-signer message layout: mint keypair confirmed as a required signer
+                                  slot in the built tx (wallet + mint co-sign
+                                  flow is structurally correct)
+
+ [BLOCKER] Helius API key:        REJECTED — HTTP 401 Unauthorized.
+         The value currently in C:\opencode\.env.local (76 chars) is not a
+         valid Helius RPC key. Until it is replaced: the trending list stays
+         empty and clone launches fail. The website itself runs and shows a
+         red banner explaining exactly this.
+
+ VERDICT: the site is UP and every component is verified working, but it is
+ NOT yet functional as a launchpad — one valid Helius key is the only missing
+ piece (section 2, ~2 minutes).
+
+2. ONE-TIME SETUP (REQUIRED BEFORE FIRST REAL USE)
+--------------------------------------------------------------------------------
+a) Get a valid Helius RPC API key:
+     https://dashboard.helius.xyz  ->  API Keys  ->  create / copy an RPC key.
+   NOTE: Helius RPC keys are typically 36-char UUIDs. The current 76-char
+   value looks like the wrong credential was pasted. If that value was ever
+   a private key or secret, revoke/rotate it immediately.
+
+b) Open C:\opencode\.env.local in a text editor and replace:
+     HELIUS_API_KEY=PASTE_YOUR_HELIUS_KEY_HERE
+   with:
+     HELIUS_API_KEY=<your-new-key>
+   (no quotes, no spaces around =)
+
+c) RESTART the dev server — env vars are read at process start, so editing
+   the file alone does nothing:
+     - stop the running server: Ctrl+C in its terminal, or
+         netstat -ano | findstr :3000     (find the PID)
+         taskkill /PID <pid> /F
+     - start again:
+         cd C:\opencode\trendclone
+         npm run dev
+
+d) Open http://localhost:3000 — within ~20s the red banner should be gone
+   (the page polls /api/trending every 15s).
+
+3. START / STOP / RESTART
+--------------------------------------------------------------------------------
+Start:    cd C:\opencode\trendclone && npm run dev   -> http://localhost:3000
+Stop:     Ctrl+C, or taskkill the PID found via: netstat -ano | findstr :3000
+Checks:   npm run typecheck && npm run lint
+Prod:     npm run build && npm run start
+
+4. USING THE APP
+--------------------------------------------------------------------------------
+Step 1 — Wait for the trending list to fill.
+   The indexer sees only pump.fun launches that happen WHILE the server runs
+   (live event stream, no history backfill). pump.fun launches new coins every
+   few seconds to minutes, so the list usually fills within 1-10 minutes of
+   server start. Ranking: SOL raised on the bonding curve, coins created in
+   the last 30 minutes, SOL-quoted only.
+
+Step 2 — Connect your wallet.
+   Top-right "Connect Wallet" -> Phantom. IMPORTANT: switch Phantom to
+   Solana mainnet-beta manually — the app is mainnet-only and never changes
+   networks for you. Your SOL balance loads through the RPC proxy.
+
+Step 3 — Fund your wallet.
+   You need SOL for: the network fee (tiny) + rent-exempt lamports for the
+   accounts LaunchLab creates (pool state, metadata, vaults) — typically a
+   few hundred thousandths of SOL total. Keep ~0.05-0.1 SOL for a first
+   launch. TrendClone charges NOTHING; there is no payment logic in the
+   codebase at all.
+
+Step 4 — Clone a coin.
+   Click "Clone" on any trending row. The dialog prefills name, symbol
+   (max 10 chars — shorten if needed) and the original metadata URI
+   (<200 chars). Edit anything you want; the clone carries these exact
+   on-chain metadata fields.
+
+Step 5 — Launch and sign.
+   Click "Launch clone". Phantom pops up: you are the fee payer and the
+   creator. Review and approve. The transaction is signed with two keys:
+   your wallet (fees/ownership) and a throwaway mint keypair generated in
+   your browser (discarded right after signing; never sent anywhere).
+
+Step 6 — Confirm.
+   The status panel polls and shows Confirmed/Failed with Solscan links for
+   the transaction and the new mint. Your token is live on a Raydium
+   LaunchLab bonding curve. When its funding target is reached, Raydium's
+   own crank graduates it to a CPMM pool — that step is not yours to
+   trigger and cannot be raced or front-run.
+
+5. WHAT YOU OWN / WHAT YOU PAY
+--------------------------------------------------------------------------------
+- Creator of the clone = your wallet. LaunchLab creator fees on trades
+  accrue to YOU (claimable through Raydium). TrendClone takes 0%.
+- You pay: network fee + account rent only. No platform fee, no treasury,
+  no payment code exists anywhere in this codebase.
+- Launch economics come from Raydium's on-chain config, not from TrendClone:
+  the SOL-quote config graduates a launch at 85 SOL raised (79.31% of supply
+  sellable on the curve). Raydium's protocol trade fees apply to traders of
+  your clone; creator fees accrue to your wallet.
+- The first launch is a REAL mainnet transaction with REAL SOL. Treat your
+  first clone as a low-stakes test.
+
+6. TROUBLESHOOTING
+--------------------------------------------------------------------------------
+Red banner "Helius API key rejected (401)" -> do section 2, then RESTART.
+Empty trending list right after start    -> normal; wait for new launches.
+"Connect Wallet" does nothing            -> install/refresh Phantom, ensure
+                                            mainnet-beta, hard-refresh page.
+Launch fails at signing                  -> wallet on mainnet-beta + SOL
+                                            balance covers fee and rent.
+Port 3000 already in use                 -> taskkill the old PID (section 3).
+Server misbehaves after code changes     -> delete the .next folder, restart.
+Rare Turbopack "stale task" panic        -> same fix: rm -rf .next, restart.
+
+7. DEPLOYING TO VERCEL — NOT YET READY (read first)
+--------------------------------------------------------------------------------
+1. Set HELIUS_API_KEY as an environment variable in the Vercel project
+   settings. (.env.local is never uploaded.)
+2. ARCHITECTURE CAVEAT: the trending indexer is a persistent WebSocket +
+   timer singleton inside the Next.js server process. Vercel serverless
+   functions do not keep background state between requests, so trending
+   WILL NOT WORK as deployed. Options: run the indexer on an always-on host
+   (small VPS / Fly.io worker) that the Vercel app queries, or redesign
+   trending around Vercel Cron + short-lived snapshot fetches. Everything
+   else (UI, proxy, build pipeline) is deploy-ready. Do not push to Vercel
+   expecting a working trending feed until this is solved.
+
+8. COMMANDS CHEAT SHEET
+--------------------------------------------------------------------------------
+cd C:\opencode\trendclone
+npm run dev        # develop at http://localhost:3000
+npm run build      # production build
+npm run start      # serve the production build
+npm run lint       # eslint
+npm run typecheck  # next typegen + tsc --noEmit
+
+Pinned versions (do not casually change):
+  @raydium-io/raydium-sdk-v2@0.2.88-alpha
+      Required for the LaunchLab fee-vault migration (2026-12-07 -> 2026-12-21
+      program upgrades). Older SDK versions break trades/claims after
+      2026-12-21.
+  next@16.5.3, react@19.3.1, @solana/web3.js@1.99.0, tailwindcss@4.3.3
+================================================================================

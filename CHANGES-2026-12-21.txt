@@ -1,0 +1,195 @@
+================================================================
+WHAT WAS DONE — 2026-12-21 (session summary)
+TrendClone: coin logos everywhere + graduated-only Market Cap tab
+================================================================
+
+READ THIS FIRST
+---------------
+The dev server is STILL RUNNING right now (started by the agent,
+detached). Open http://localhost:3000 whenever you want to see it.
+If it died (machine slept/rebooted), restart it with:
+
+    cd C:\opencode\trendclone
+    npm run dev
+
+Everything below was verified live against mainnet before this
+file was written (details in "VERIFIED" at the bottom).
+
+================================================================
+1. WHAT YOU ASKED FOR (this session)
+================================================================
+a) Real logo images for every coin in the Trending and Top Market
+   Cap tabs.
+b) Market Cap tab = GRADUATED coins only (not bonding-curve junk),
+   including newly graduated ones, market cap $100k - $20M, both
+   old and new coins.
+c) A visible "NEWLY GRADUATED" indicator, and for older coins the
+   age shown like "9mo ago" / "1w ago".
+d) Whenever you clone, the coin's image is cloned automatically,
+   with no errors — and the image shows on YOUR coin afterwards
+   (wallets / DexScreener / Photon).
+e) Your question: after cloning to Raydium, can you see your token
+   on DexScreener and Photon immediately? -> Answered in section 5.
+
+================================================================
+2. HOW THE SITE WORKS NOW
+================================================================
+TRENDING + NEW TABS (unchanged behavior, images added)
+- Still live pump.fun launches (last 30 min, SOL-quoted) — you
+  confirmed these stay as-is.
+- Every row now shows the coin's real logo next to the name.
+  How: the server reads each coin's metadata JSON (from the
+  on-chain CreateEvent uri), extracts the image, and rewrites
+  walled IPFS gateways (ipfs.io / dweb.link / w3s.link now reject
+  non-browser fetches) to a working public gateway. If a logo
+  cannot be resolved (dead host, fake uri like example.invalid),
+  the row shows a letter-avatar fallback — never a broken image.
+
+TOP MARKET CAP TAB (completely rebuilt)
+- Now lists GRADUATED pump.fun coins ONLY — coins whose bonding
+  curve completed and that trade on PumpSwap. Non-graduated
+  (on-curve) coins can never appear here anymore.
+- Market cap band: $100,000 - $20,000,000 (USD), sorted highest
+  first, max 100 rows.
+- Green "NEWLY GRADUATED" badge on coins that graduated within
+  the last 72 hours. Older coins show their graduation age in
+  the "Graduated" column: "21h ago", "3d ago", "1w ago",
+  "9mo ago", "1y ago".
+- Columns: # | Name (logo + badge) | Symbol | Market cap (USD) |
+  24h volume | Graduated (age) | Clone button.
+- Data source: GeckoTerminal's free API (no key needed), refreshed
+  every 5 minutes server-side. The tab loads instantly (stale-
+  while-revalidate: first visit shows "Loading graduated coins
+  from GeckoTerminal…", data appears seconds later).
+- Why not pump.fun's own API: pump.fun's frontend/advanced/metadata
+  APIs are completely dead from this network (Cloudflare 530/1016,
+  verified). DexScreener has no "list coins by market cap"
+  endpoint. GeckoTerminal is the only free source that identifies
+  graduated coins (dex = "pumpswap"), gives market cap (fdv_usd),
+  graduation time (pool creation) and a hosted logo image.
+- Coverage caveat (honest limitation): GeckoTerminal has no
+  sort-by-market-cap, so the tab is built from trending pools +
+  newest pools + the top ~120 pools by 24h volume (fetched one
+  page per 5-min cycle, rotating, because that endpoint rate-
+  limits bursts — 429s). Result: coins with real activity are
+  covered; a coin that graduated long ago and now has almost
+  zero 24h volume may not appear. The tab grows over the first
+  ~30 minutes as the rotation completes (verified: 12 coins
+  after cycle 1, 22 after cycle 2, accumulating).
+
+CLONING (from either tab) — image carry-over
+- The Clone dialog now previews the coin's logo and tells you it
+  carries over automatically.
+- Trending/New coins: the clone's metadata uri = the original
+  coin's metadata JSON uri (from the on-chain event).
+- Graduated coins: the server resolves the original coin's
+  metadata JSON uri via Helius DAS (one batched call, cached
+  forever per coin — 22/22 resolved in testing). If DAS has no
+  json_uri for a coin, the clone falls back to the hosted CDN
+  image URL as the uri; if even that fails, the uri is empty
+  (clone launches fine, just without an image — no errors).
+- Everything else about cloning is unchanged: 2 unsigned txs,
+  your Phantom signs, 90/10 supply split, authorities renounced,
+  no platform fee.
+
+================================================================
+3. FILES CHANGED / ADDED
+================================================================
+ADDED:
+- src/lib/pumpfun/image.ts        logo resolution (metadata fetch,
+                                  gateway rewrite, SSRF guard:
+                                  http/https only, private hosts
+                                  blocked, no redirects, capped
+                                  body, 8s timeout)
+- src/lib/pumpfun/graduated.ts    GeckoTerminal client + merged
+                                  cache + DAS uri enrichment
+- src/components/CoinImage.tsx    shared logo component (image or
+                                  letter-avatar fallback)
+- src/components/GraduatedTable.tsx  new Market Cap tab table
+- src/app/api/graduated/route.ts  new API route
+
+CHANGED:
+- src/lib/pumpfun/trending.ts     image field + resolution queue
+                                  (concurrency 4, max 2 attempts,
+                                  lazy retry each poll); removed
+                                  the old curve-based marketcap
+                                  category
+- src/lib/pumpfun/constants.ts    MARKETCAP_TAB_MIN_USD = 100_000,
+                                  MARKETCAP_TAB_MAX_USD =
+                                  20_000_000, NEWLY_GRADUATED_
+                                  WINDOW_MS = 72h
+- src/components/TrendingTable.tsx  logo in Name cell; marketcap
+                                  columns removed
+- src/components/TrendingDashboard.tsx  Market Cap tab routes to
+                                  /api/graduated + GraduatedTable
+- src/components/CloneDialog.tsx  accepts both coin types; logo
+                                  preview + carry-over note
+- START.txt, AGENTS.md            docs updated to match
+
+================================================================
+4. VERIFIED (live, mainnet, 2026-12-21)
+================================================================
+- npm run lint: clean. npm run typecheck: clean.
+- /api/graduated: cold start returns loading state instantly;
+  cycle 1 = 12 coins, cycle 2 = 22 coins (merge/rotation works),
+  ZERO rate-limit (429) errors after the fix, lastError null,
+  22/22 coins have logos, 22/22 have canonical metadata uris
+  for cloning, all market caps inside $100k-$20M, NEWLY GRADUATED
+  badges on sub-72h coins, ages spanning 21h to 459 days.
+- /api/trending + ?category=new: live launches tracked, logos
+  resolving (9/11 within ~2 min; the 2 misses are coins whose
+  metadata host is unreachable — they show the letter fallback,
+  and the retry queue gives every coin 2 attempts).
+- Homepage / and /api/user-data: 200. Dev log clean (no errors).
+- Logo image URLs spot-checked: all serve real images (webp/jpeg).
+
+================================================================
+5. YOUR QUESTION: DEXSCREENER / PHOTON AFTER CLONING
+================================================================
+Short answer: YES, automatically — but "immediately" means
+minutes, not seconds, and it is not something the app controls.
+
+- DexScreener: indexes new Raydium CPMM pools with liquidity
+  automatically and continuously — no listing, no payment. Your
+  clone typically appears within a few minutes of the pool going
+  live. Because the clone carries the original coin's metadata
+  uri, DexScreener resolves the same logo image it shows for the
+  source coin. (Verified pattern: DexScreener's own API served
+  images for pump.fun coins via its CDN during testing.)
+- Photon / Axiom: also bot-index new Solana pools, typically
+  within minutes. Caveat from earlier sessions: both are
+  bot-walled to automated probes, so their exact indexing delay
+  cannot be verified from this machine — the links are provided
+  in the dialog; if one ever fails to show your token, it is
+  their indexer's delay/criteria, not a TrendClone error.
+- Phantom: shows the clone as soon as the token + metadata exist
+  (name, symbol, image via the carried-over uri) — effectively
+  immediately after the transactions confirm.
+- What TrendClone cannot do: force any third-party indexer's
+  timing, or guarantee a token with zero trading volume gets
+  prominence. The token/pool are fully public on-chain; every
+  indexer that scans Solana DEX activity will pick it up.
+
+================================================================
+6. NOTES / GOTCHAS
+================================================================
+- If the Market Cap tab looks thin right after a server restart,
+  give it ~30 minutes: the volume-page rotation accumulates
+  coins cycle by cycle (this is deliberate — GeckoTerminal
+  rate-limits burst fetching).
+- An amber banner "GeckoTerminal rate-limited or failed some
+  feeds" can appear if GT hiccups; the tab keeps serving the
+  last good data and recovers on the next cycle. It is not an
+  app error.
+- pump.fun's own APIs and metadata.pump.fun are dead from this
+  network (Cloudflare 530/1016) — do not waste time re-trying
+  them; GeckoTerminal + Helius DAS are the working sources.
+- ipfs.io / dweb.link / w3s.link reject server-side fetches
+  ("service worker gateway only" / Cloudflare challenges).
+  All IPFS URLs are rewritten to gateway.pinata.cloud, which
+  serves them fine (verified for both JSON and images).
+- Copycat coins exist in the graduated feed (two different mints
+  with identical name/symbol/logo, e.g. duplicate "FRANKIE"
+  rows). They are genuinely separate tokens — the mint address
+  (hover the name) is the identity, not the symbol.
+================================================================

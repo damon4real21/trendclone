@@ -1,0 +1,122 @@
+================================================================
+ TrendClone — run locally (step by step)
+================================================================
+
+WHAT THIS APP DOES
+  - Lists live trending pump.fun coins (Helius websocket indexer).
+  - "Clone" creates YOUR token straight onto a Raydium CPMM pool:
+      Phase 1 tx: SPL mint (1e9 tokens, 6 decimals) + supply to your
+                  wallet + Metaplex metadata + renounce mint/freeze
+                  authority.
+      Phase 2 tx: Raydium CPMM pool (token/SOL) seeded with the amounts
+                  you choose. No bonding curve, no LaunchLab.
+  - TrendClone takes NO fee. You pay only:
+      * Solana network/priority fees (fractions of a cent)
+      * account rent (~0.01 SOL total, locked in your token's accounts)
+      * Raydium's pool-creation fee (0.15 SOL, paid to Raydium)
+      * your own liquidity (goes INTO the pool; YOU receive the LP
+        tokens and can remove liquidity later)
+
+PREREQUISITES
+  1. Node.js (v20+; this machine has v26) and npm.
+  2. Dependencies already installed (trendclone/node_modules exists).
+     If ever reinstalling:
+        cd C:\opencode\trendclone
+        npm install --registry=https://registry.npmjs.org
+     (the global .npmrc points at a slow mirror otherwise)
+  3. A Helius API key (free tier is fine) in C:\opencode\.env.local:
+        HELLIUS_API_KEY=<your key>
+     Pasting the FULL rpc URL (https://mainnet.helius-rpc.com/?api-key=...)
+     also works — the app extracts the key automatically.
+     A dead/placeholder key shows as an error banner on the page and
+     "Helius API key rejected (401...)" in the server log.
+
+RUN IN DEV MODE
+  cd C:\opencode\trendclone
+  npm run dev
+  Open http://localhost:3000 in your browser.
+  - The trending list fills within ~2-5 minutes of server start (it
+    listens for NEW pump.fun launches; it does not backfill history).
+  - Connect Phantom (browser extension). Phantom works on localhost.
+
+RUN IN PRODUCTION MODE
+  cd C:\opencode\trendclone
+  npm run build
+  npm start
+  Open http://localhost:3000
+
+CHECKS (run before any deploy; both must be clean)
+  npm run lint
+  npm run typecheck
+
+LAUNCHING A CLONE (what to expect)
+  1. Pick a trending coin -> Clone.
+  2. Fill name / symbol / uri (prefilled from the source coin) and the
+     initial SOL liquidity. The token split is FIXED: the pool always
+     receives 90% of supply (900,000,000) and your wallet keeps 10%
+     (100,000,000) — enforced server-side, not configurable.
+  3. Phantom asks you to sign TWO transactions, seconds apart:
+       tx 1 "token creation"  (mint + metadata + renounce authorities)
+       tx 2 "CPMM pool"       (seed pool with 90% tokens + your SOL)
+     Review each in Phantom's preview before approving. Tx 1 must be
+     confirmed before tx 2 is built — the app waits automatically.
+  4. On success you get links to the mint, the CPMM pool, both txs and
+     tracker links (DexScreener, Axiom, Photon, Raydium), and the clone
+     appears in "Migrated clones" on the dashboard.
+
+LIQUIDITY MANAGER (after a clone exists)
+  - "Migrated clones" table -> "Manage liquidity" on any row.
+  - ADD: pick side (SOL or your token), amount, slippage % (default 1).
+    The other side is computed at the current pool ratio, capped by
+    slippage. New LP goes to YOUR wallet.
+  - REMOVE: % of your LP (25/50/75/100 shortcuts), slippage % (default 5).
+    "Preview removal" shows the estimated SOL + token you'll get back
+    (before slippage) WITHOUT signing anything; "Confirm & remove"
+    rebuilds with a fresh blockhash, then asks Phantom to sign once.
+
+TRACKING YOUR TOKEN
+  - DexScreener / Axiom / Photon / Raydium links per clone (dashboard +
+    success dialog). Photon and Axiom link formats are best-effort
+    (their sites block automated probes) — if one opens the wrong page,
+    ask the agent to fix the format.
+  - Phantom: the token appears in your wallet automatically once it has
+    metadata + balance. Trackers (DexScreener et al.) index Raydium CPMM
+    pools with liquidity automatically — no paid listing required.
+
+PHANTOM WON'T CONNECT (redirects to phantom.app)?
+  - The app now shows an amber checklist banner when the Phantom
+    extension is NOT detected in that browser (this is what causes the
+    redirect). Causes/fixes:
+      * extension not installed on THAT browser profile -> install it
+        and fully reload http://localhost:3000
+      * Brave: puzzle icon -> Phantom -> enabled for this site
+        (and for Incognito, if used)
+      * you're on a different device / the 172.31.x.x network URL from a
+        machine without the extension -> use localhost on the machine
+        where Phantom is installed
+
+MONEY SAFETY NOTES (read once, then relax)
+  - No platform fee code exists anywhere in this repo (hard invariant).
+  - No token approvals are ever requested. The only setAuthority calls
+    renounce YOUR new token's mint/freeze authority to null.
+  - The LP tokens of the pool you create go to YOUR wallet.
+  - Your private keys never touch this app (wallet-adapter pattern).
+  - A faulty/failed transaction can only cost the failed-tx network fee;
+    a reverted transaction cannot move funds.
+  - The mint keypair is generated in your browser per launch and used
+    only to create the mint account. It is never stored.
+  - RECOMMENDED: do one MINIMAL test launch first (e.g. token amount
+    1000, SOL 0.2) and watch both transactions confirm on Solscan
+    before launching anything meaningful.
+
+TROUBLESHOOTING
+  - "Helius API key rejected (401)" banner -> replace the key in
+    C:\opencode\.env.local and restart the server.
+  - Port 3000 busy -> kill the old node process or use another port:
+    npx next dev -p 3001
+  - "Slow filesystem detected" warning in dev -> harmless on this machine.
+  - Empty trending list right after start -> normal; wait for new
+    pump.fun launches (the feed is live-only, last 30 minutes window).
+  - Migrated clones list is stored in trendclone/data/user-data.ndjson
+    (created automatically on first successful launch).
+================================================================

@@ -1,0 +1,182 @@
+================================================================================
+TRENDCLONE — CONFIRMATION OF WHAT WE BUILT, COSTS, AND LIMITS
+================================================================================
+Date:        2026-12-19
+SOL price:   $60.16 (CoinGecko, fetched live for this document)
+Project:     C:\opencode\trendclone
+Companion:   SETUP_GUIDE.txt (setup + usage walkthrough)
+================================================================================
+
+1. WHAT WE BUILT — CONFIRMED
+--------------------------------------------------------------------------------
+YES, your description is correct, with these exact boundaries:
+
+  [x] Mainnet-only Solana launchpad. No mock mode, no devnet, no testnet
+      branch exists anywhere in the code.
+  [x] Reads LIVE trending pump.fun tokens: coins created in the last 30
+      minutes, SOL-quoted only, ranked by SOL raised on their bonding
+      curve. Parsed directly from pump.fun program logs (official
+      pump-sdk IDL), streamed over WebSocket. No third-party APIs.
+  [x] One-click CLONE: creates a real Raydium LaunchLab launch with the
+      source coin's name/symbol/metadata URI (editable before launch).
+      Your wallet = creator AND fee payer. You sign with Phantom.
+  [x] You spend ONLY: network fee + account rent (~$0.35, section 5).
+      TrendClone has NO platform fee, NO treasury, NO payment logic —
+      verified by code scan (only user-facing copy mentions fees).
+  [x] Creator fees from trades on your clone accrue to YOUR wallet
+      (Raydium's ClaimCreatorFee). TrendClone never touches them.
+  [x] Graduation is automatic and NOT yours to trigger: at 85 SOL raised
+      (config default; 24 SOL is the protocol floor), Raydium's own crank
+      migrates the launch to a CPMM pool. It cannot be raced or
+      front-run.
+
+WHAT IT IS NOT (not built, v1 scope):
+  [ ] Not a trading terminal — no buy/sell UI for the clone (trade it via
+      Raydium's own UI/terminal, or ask me to add curve trading later).
+  [ ] No liquidity manager (section 4).
+  [ ] No aggregator/listing registration (section 3).
+  [ ] No portfolio/holder views.
+
+2. WILL I SEE MY TOKEN ON PHANTOM / AXIOM / "MIGRATED" SECTIONS?
+--------------------------------------------------------------------------------
+HONEST ANSWER: partially — and placement is never guaranteed by anyone.
+
+  PROVEN:  Your clone will be a real on-chain LaunchLab launch (mint +
+           pool state + on-chain metadata, program
+           LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj). The build path
+           was dry-verified against live mainnet (2026-12-19): real
+           639-byte InitializeV2 transaction, correct fee-payer and
+           mint-signer slots.
+  LIKELY:  Terminals that index the LaunchLab program (axiom.trade,
+           photon, dexscreener-style watchers) see new on-chain launches
+           automatically — that is how they build their feeds.
+  NOT CONTROLLED BY US (nobody can guarantee it): where a token appears
+           in any product's UI — "top", "trending", sections — is that
+           product's own ranking/listing logic. TrendClone has zero
+           influence over it, and no launch pays for placement in any
+           verified mechanism (section 3).
+  "MIGRATED SECTION" SPECIFICALLY: a token is only in a migrated/
+           graduated section AFTER it raises 85 SOL (~$5,114 at today's
+           price) and Raydium's crank migrates it to CPMM. Before that it
+           lives in the funding/bonding-curve stage. Do not expect
+           migrated-section visibility from a fresh launch.
+  GAP:     raydium.io's own LaunchLab pages list mints through Raydium's
+           off-chain Mint API ("submit mint creation"), which needs a
+           wallet-signed handshake. NOT integrated in v1. If explicit
+           raydium.io UI visibility matters to you, that integration is
+           follow-up work.
+
+3. "DEXPAID" — DOES EVERY RAYDIUM LAUNCH AUTOMATICALLY GET PAID?
+--------------------------------------------------------------------------------
+I searched: "DexPaid" exists only as a MEMECOIN TICKER on Raydium (a
+DexScreener pair, ~$0.0000026). No automatic "DEX paid" mechanism was
+found in LaunchLab's docs or account inventory, and nothing in TrendClone
+pays anything to any "dexpaid" service — there is no such code and no
+such verified Raydium mechanism.
+
+What LaunchLab ACTUALLY pays/charges (verified from on-chain config +
+official account docs):
+  - Protocol fee counter  -> owner rayvTLcCMDs7P5tgpuoNA6ZYeLERegeCphdqLSgdKms
+  - Platform fee vaults   -> Raydium's platform (fee wallet per config)
+  - Creator fee vault     -> YOU (the launcher); claim via ClaimCreatorFee
+  - Referral fees         -> 0.1% of trades to whoever's token-page link
+                             was used as referrer (Raydium's program, not ours)
+  All trade-side fees are deducted from TRADES (paid by traders out of
+  trade amounts). None is an upfront launch cost.
+  Config raw values (units/splits per Raydium's fee reference docs):
+  tradeFeeRate=2500, platform feeRate=7500, creatorFeeRate=500,
+  migrateFee=0.
+  If "dexpaid" meant something specific you saw somewhere, send the link
+  and I will verify it properly — I will not confirm an unverified claim
+  with your money.
+
+4. LIQUIDITY MANAGER (ADD/REMOVE LIQUIDITY)
+--------------------------------------------------------------------------------
+NOT BUILT. v1 scope is discovery + launch only. The on-chain reality:
+
+  - PRE-graduation: there is NO liquidity pool and NO LP tokens. The
+    bonding curve IS the liquidity. LaunchLab has no add/remove-LP
+    instruction at this stage — nothing to manage.
+  - POST-graduation: the CPMM pool's LP is split into platform-owned
+    locked LP + burned LP per LaunchLab's graduation settings. The
+    creator does NOT receive withdrawable graduated LP by default, so
+    "manage my pool's LP" is not a standard LaunchLab creator flow.
+  - If you want LP tooling (e.g., adding liquidity to a graduated CPMM
+    pool, or position management), that is a NEW feature: Raydium
+    sdk-v2 has CPMM deposit/withdraw builders and it can be added —
+    scoped as a follow-up, not part of what exists today.
+
+5. COSTS IN USD (at $60.16/SOL, fetched 2026-12-19)
+--------------------------------------------------------------------------------
+A) COST TO LAUNCH ONE CLONE TOKEN (your only upfront spend):
+
+   Account rent (mainnet rent-exempt minimums, fetched live):
+     base mint (82B)                540,750 lamports   ~$0.033
+     pool state (~429B)           1,434,275 lamports   ~$0.086
+     metadata (650-760B)        2,003,350-2,286,600    ~$0.121-0.138
+     base + quote vaults (165B)  1,508,950 lamports   ~$0.091
+     ----------------------------------------------------------
+     rent subtotal              ~5.49M-5.77M lamports  ~$0.33-0.35
+     network fee (5,000 lamports)                          ~$0.0003
+     TOTAL  ~= 0.0055-0.0058 SOL  ~= $0.33-0.35
+     (If the flow also creates your base-token ATA, add ~$0.05. Phantom
+      shows the exact lamports before you sign — that number is final.)
+
+   - Upfront protocol/creation fee charged by Raydium: NONE. The bound
+     config's migrateFee = 0 and InitializeV2 charges no creation fee —
+     rent is the entire on-chain cost. (Dry-build proven: the tx contains
+     only rent transfers + the one initialize instruction.)
+   - Rent is NOT refundable to you (accounts must stay open for the
+     launch's lifetime).
+
+B) "RAYDIUM FEE TO CREATE POOL" (the CPMM pool at graduation):
+   $0 from your wallet. Graduation costs are paid from the RAISED SOL via
+   the migration formula (quote out = vault - protocol fee - migrate fee
+   - platform fee), executed by Raydium's crank, not by you. migrateFee
+   is currently 0 in the bound config.
+
+C) GRADUATION THRESHOLD: 85 SOL raised ~= $5,114 (config default;
+   protocol minimum is 24 SOL ~= $1,444 — we do not override defaults).
+
+D) TRADE-SIDE FEES (traders pay, deducted from trades; you receive the
+   creator share automatically into your creator fee vault):
+   see section 3 raw values. TrendClone takes 0% of everything, forever,
+   by absence of any fee code.
+
+6. VERIFICATION LEDGER (what is PROVEN vs PENDING)
+--------------------------------------------------------------------------------
+PROVEN (evidence in SETUP_GUIDE.txt / this file):
+  [x] typecheck, lint, production build: all green (2026-12-19)
+  [x] server + UI: page 200, wallet connect, clone dialog, status panel
+  [x] RPC proxy: allowlist 403, tx validation 400, key never client-side
+  [x] Raydium path dry-built against LIVE mainnet: program responds,
+      GlobalConfig + PlatformConfig exist and decode, Raydium API v3
+      lists our configId, real 639-byte tx builds, fee-payer/mint-signer
+      slots correct, zero cost (nothing signed, nothing sent)
+  [x] fee/payment code scan: clean (copy only)
+  [x] rent numbers + config fields + SOL price: fetched live today
+
+PENDING / BLOCKED:
+  [ ] HELIUS KEY — RE-CHECKED TODAY: still 401 Unauthorized (76-char
+      value). Until replaced (SETUP_GUIDE.txt section 2) NOTHING live
+      works: trending stays empty, launches fail. THIS IS THE ONLY
+      BLOCKER.
+  [ ] pump.fun log decoder vs live logs (cannot run until key fixed;
+      layout is from the official pump-sdk IDL — high confidence, will
+      confirm within minutes of the trending list filling)
+  [ ] one real signed launch (needs: valid key + Phantom on mainnet-beta
+      + ~0.05 SOL buffer). Do this small before anything else.
+  [ ] Vercel deploy: NOT ready (serverless kills the WS indexer).
+
+7. BOTTOM LINE
+--------------------------------------------------------------------------------
+The launchpad you described exists and its Raydium side is verified
+against live mainnet at zero cost. Launch cost per clone: ~$0.35 (rent +
+network fee), you are the creator, you keep creator fees, TrendClone takes
+nothing. Visibility on terminals: on-chain launches are indexable by
+design, but "top"/"migrated" placement is third-party logic and the
+migrated section requires 85 SOL (~$5.1k) raised first. No "dexpaid"
+mechanism exists to confirm. Liquidity manager: not built (and mostly
+moot pre-graduation by design). ONE thing stands between you and testing
+with real money: replace the invalid Helius key, restart the dev server.
+================================================================================

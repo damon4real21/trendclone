@@ -1,0 +1,153 @@
+================================================================
+TRENDCLONE — HOW TO START & WHAT WE BUILT
+================================================================
+
+WHAT WE BUILT
+-------------
+TrendClone is a mainnet-only Solana launchpad. It reads live
+trending pump.fun coins (last 30 minutes, SOL-quoted) and lets you
+clone any of them onto Raydium with one click.
+
+- Three feed tabs:
+    * Trending       — sorted by SOL raised on the coin's curve
+    * New            — newest launches first
+    * Top Market Cap — GRADUATED pump.fun coins ONLY (bonding curve
+                       complete, now trading on PumpSwap), sorted by
+                       market cap (highest first). Shows coins in the
+                       $100,000 - $20,000,000 USD market-cap band
+                       (constants in src/lib/pumpfun/constants.ts:
+                       MARKETCAP_TAB_MIN_USD / MARKETCAP_TAB_MAX_USD).
+                       Coins that graduated within the last 72 hours
+                       get a green "NEWLY GRADUATED" badge; older coins
+                       show how long ago they graduated (e.g. "9mo ago",
+                       "1w ago", "3d ago" — from their PumpSwap pool
+                       creation time). Data comes from GeckoTerminal's
+                       free API (refreshed every 5 minutes, server-side
+                       cache); on-curve (not-yet-graduated) coins are
+                       never listed here.
+- Every coin in every tab shows its real logo image. Trending/New logos
+  are resolved server-side from each coin's metadata (IPFS gateway URLs
+  are rewritten to a working gateway; the originals ipfs.io/dweb.link
+  reject non-browser fetches). Graduated-tab logos come from the
+  GeckoTerminal/CoinGecko CDNs. If a logo can't be resolved, the row
+  shows a letter-avatar fallback instead — never a broken image.
+- Mayhem-mode pump.fun coins (the AI-agent-churned ones) are filtered
+  out of the feed — only standard coins are shown.
+- Market cap = curve spot price x total supply, in SOL. Verified
+  exact against pump.fun's constant-product bonding-curve math.
+  USD = SOL market cap x live CoinGecko SOL/USD price (cached 90s).
+- No bonding curve, no LaunchLab: a clone is a real SPL token seeded
+  directly into a Raydium CPMM pool, so every clone is born "migrated"
+  and tradable immediately.
+- No platform fee, no payment logic, ever. You pay only Solana network
+  fees + account rent + Raydium's pool-creation fee, from your own
+  wallet.
+- "Migrated clones" section on the dashboard lists every coin you
+  launched (stored locally in data/user-data.ndjson), with DexScreener /
+  Axiom / Photon / Raydium / Solscan links and a liquidity manager
+  (add / remove LP).
+
+TOTAL SUPPLY WHEN YOU CREATE A COIN
+-----------------------------------
+- Fixed at 1,000,000,000 tokens (1 billion), 6 decimals — the same
+  supply as the pump.fun original. NOT configurable.
+- Split enforced server-side, every time:
+    * 900,000,000 (90%)  -> Raydium CPMM pool (initial liquidity)
+    * 100,000,000 (10%)  -> stays in your wallet
+- Mint authority and freeze authority are renounced on creation —
+  nobody can ever mint more tokens or freeze accounts.
+- Metadata (name, symbol, image) is immutable.
+
+WHAT HAPPENS WHEN YOU CLICK CLONE
+---------------------------------
+1. A dialog opens: you enter the amount of SOL you want to put into
+   the pool (the token side is fixed at 90% of supply).
+2. The server builds TWO unsigned transactions. Your private keys never
+   touch the server:
+     Phase 1 — creates your token: mint account + SPL metadata
+               (same name/symbol as the original, immutable) +
+               renounces freeze and mint authority + mints the 1 billion
+               tokens to you. The clone's metadata URI points at the
+               ORIGINAL coin's metadata, so its logo image is carried
+               over automatically — the clone dialog previews the image
+               before you launch. (Graduated-tab coins: their original
+               metadata JSON URI is resolved server-side via Helius DAS;
+               if that fails, the clone falls back to the CDN image URL
+               directly. No platform ever hosts or re-uploads your
+               image.)
+     Phase 2 — creates the Raydium CPMM pool: 900 million tokens plus
+               your SOL as initial liquidity. The pool is live for
+               trading the moment it confirms.
+3. Phantom pops up: you sign (phase 1 also needs an ephemeral mint
+   keypair — the dialog handles that automatically).
+4. Both transactions are sent and confirmed on-chain. The clone then
+   appears in the "Migrated clones" section on the dashboard within
+   seconds.
+
+CAN YOU SEE YOUR COIN IN TRADING TERMINALS?
+-------------------------------------------
+- Dashboard "Migrated clones": YES, immediately (it is recorded locally
+  the moment the launch confirms).
+- Phantom wallet: YES — the token carries proper metadata, so it shows
+  up automatically with name, symbol and image.
+- DexScreener: YES — the pool is a real mainnet Raydium CPMM pool and
+  DexScreener indexes those automatically (usually within minutes, no
+  listing or payment needed). Your clone's logo shows up there too,
+  because DexScreener reads the image from the metadata URI carried
+  over from the original coin. The dashboard links straight to your
+  pair (dexscreener.com/solana/<poolId>).
+- Raydium: YES — the pool is visible on raydium.io (swap link provided).
+- Axiom / Photon: TYPICALLY YES within minutes — they bot-index new
+  Solana pools. Links are provided, but exact indexing delay varies.
+- "All" terminals (Birdeye, GMGN, etc.): NOT guaranteed — every indexer
+  has its own criteria and delays. Your token is fully public on-chain,
+  so anything that indexes Solana DEX activity will pick it up
+  eventually. Exchange (CEX) listings are a separate matter entirely.
+
+HOW TO START
+------------
+Prerequisites: Node.js (v20+), a Phantom wallet with SOL, and a Helius
+API key (the free tier works).
+
+1. Set the API key. Put this line in  C:\opencode\.env.local :
+
+       HELIUS_API_KEY=your_real_key_here
+
+   A placeholder value throws on purpose — the app refuses to run
+   without a real key.
+
+2. Install dependencies (run from  C:\opencode\trendclone ):
+
+       npm install --registry=https://registry.npmjs.org
+
+   The default npm mirror configured on this machine is slow/flaky —
+   always pass the registry flag.
+
+3. Start the dev server:
+
+       npm run dev
+
+   Then open  http://localhost:3000  in your browser.
+
+4. Connect Phantom (top-right button), wait a few minutes for the
+   trending feed to fill (it listens for pump.fun launches in real
+   time), then click Clone on any coin.
+
+Useful commands (from C:\opencode\trendclone):
+
+   npm run lint        eslint
+   npm run typecheck   next typegen + tsc --noEmit
+   npm run build       production build
+
+   Run lint first, then typecheck — both must pass.
+
+NOTES
+-----
+- Mainnet only. No devnet, no mock mode, no fees — by design, do not
+  add them.
+- The feed window is the last 30 minutes of pump.fun launches.
+- Graduated coins (curve complete or account closed) are dropped from
+  the feed automatically — no stale lingerers.
+- Logs: the dev server writes to dev.log when started in the background;
+  web3.js errors can carry empty messages, so check dev.log first.
+================================================================
