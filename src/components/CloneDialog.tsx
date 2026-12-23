@@ -5,12 +5,7 @@ import { Keypair, VersionedTransaction } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { GraduatedCoin } from "@/lib/pumpfun/graduated";
 import type { TrendingCoin } from "@/lib/pumpfun/trending";
-import {
-  KEPT_TOKEN_UI,
-  POOLED_TOKEN_UI,
-  estimateCloneCost,
-  withUnofficialLabel,
-} from "@/lib/clonePolicy";
+import { KEPT_TOKEN_UI, POOLED_TOKEN_UI, estimateCloneCost } from "@/lib/clonePolicy";
 import { classifyCloneError } from "@/lib/client/errors";
 import {
   axiomUrl,
@@ -98,7 +93,7 @@ export function CloneDialog({
   const solUi = Number(solAmount);
   const costValid = Number.isFinite(solUi) && solUi > 0;
   const cost = estimateCloneCost(costValid ? solUi : 0);
-  const labeledName = withUnofficialLabel(name);
+  const cloneName = name.trim();
   const insufficient = balanceSol !== null && balanceSol < cost.total;
 
   const sendBase64 = async (base64: string): Promise<string> => {
@@ -192,14 +187,12 @@ export function CloneDialog({
       }
 
       // Phase 1 — SPL mint + supply + metadata + renounce authorities.
-      // The only change vs. the plain flow: the name carries the enforced
-      // "Unofficial" on-chain label. Build/sign/send pipeline is untouched.
       setPhase("creating");
       const mintPair = Keypair.generate();
       const built = await buildJson<BuiltCreate>("/api/launch/build", {
         userPubkey: publicKey.toBase58(),
         mintPubkey: mintPair.publicKey.toBase58(),
-        name: labeledName,
+        name: cloneName,
         symbol: symbol.trim(),
         uri: uri.trim(),
       });
@@ -229,7 +222,7 @@ export function CloneDialog({
           body: JSON.stringify({
             wallet: publicKey.toBase58(),
             mint: built.mint,
-            name: labeledName,
+            name: cloneName,
             symbol: symbol.trim(),
             poolId: builtPool.poolId,
             sourceMint: coin.mint,
@@ -366,8 +359,7 @@ export function CloneDialog({
               <p className="mt-1.5 text-xs leading-relaxed text-paper/80">
                 This creates a <strong>separate, unaffiliated token</strong>. It is not connected
                 to the original project, its team, pump.fun or Raydium, and it inherits none of
-                their reputation or liquidity. Cloned tokens are high-risk. The on-chain name is
-                labeled &ldquo;Unofficial&rdquo; so buyers can tell.
+                their reputation or liquidity. Cloned tokens are high-risk.
               </p>
             </div>
 
@@ -389,7 +381,7 @@ export function CloneDialog({
 
             <dl className="divide-y divide-edge/50 rounded-xl border border-edge bg-raise/50 px-4 py-2">
               <Row label="On-chain name">
-                <span className="font-medium text-accent">{labeledName}</span>
+                <span className="font-medium text-accent">{cloneName}</span>
               </Row>
               <Row label="Symbol">
                 <span className="font-mono text-xs">{symbol.trim()}</span>
@@ -491,11 +483,6 @@ export function CloneDialog({
                 maxLength={32}
                 onChange={(e) => setName(e.target.value)}
               />
-              <span className="mt-1 block text-[11px] text-fog">
-                On-chain it will be labeled{" "}
-                <span className="font-mono text-accent">{labeledName || "Unofficial …"}</span>{" "}
-                — enforced for every clone.
-              </span>
             </label>
             <label className="block text-sm text-fog">
               Symbol (max 10)

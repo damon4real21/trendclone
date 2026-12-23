@@ -49,10 +49,9 @@ export default function Home() {
 
       <footer className="border-t border-edge px-5 py-5">
         <p className="mx-auto max-w-6xl text-[11px] leading-relaxed text-fog">
-          TrendClone is an unofficial tool. Every clone is a separate, unaffiliated token labeled
-          &ldquo;Unofficial&rdquo; on-chain — not associated with the original project, its
-          creators, pump.fun or Raydium. Nothing here is financial advice; cloned tokens are
-          high-risk.
+          TrendClone is an unofficial tool. Every clone is a separate, unaffiliated token — not
+          associated with the original project, its creators, pump.fun or Raydium. Nothing here
+          is financial advice; cloned tokens are high-risk.
         </p>
       </footer>
     </div>

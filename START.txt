@@ -70,15 +70,14 @@ WHAT HAPPENS WHEN YOU CLICK CLONE
    wallet balance is checked here: if it is too low the launch button
    stays disabled and the UI says INSUFFICIENT FUNDS. Any RPC/API
    reachability problem is labeled NETWORK instead of showing a raw
-   error. Every clone's on-chain metadata name is forced to carry the
-   "Unofficial" label (e.g. "Unofficial Dogwifhat") so buyers can tell
-   it is a copy — this is enforced, not optional.
+   error. The clone uses the name/symbol you entered (prefilled with
+   the original coin's) — no label is added on-chain.
 3. The server builds TWO unsigned transactions. Your private keys never
    touch the server:
       Phase 1 — creates your token: mint account + SPL metadata
-                (name carries the enforced "Unofficial" label, symbol
-                as entered, immutable) + renounces freeze and mint
-                authority + mints the 1 billion tokens to you. The
+                (the name/symbol you entered, immutable) + renounces
+                freeze and mint authority + mints the 1 billion
+                tokens to you. The
                 clone's metadata URI points at the ORIGINAL coin's
                 metadata, so its logo image is carried over
                 automatically — the clone dialog previews the image
