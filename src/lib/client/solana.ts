@@ -4,7 +4,11 @@ let clientConnection: Connection | null = null;
 
 export function getClientRpcConnection(): Connection {
   if (!clientConnection) {
-    clientConnection = new Connection("/api/rpc", "confirmed");
+    // web3.js 1.99.x Connection REJECTS relative endpoints ("Endpoint URL
+    // must start with http:/https:") — resolve against the page origin so the
+    // browser-side Connection still proxies through /api/rpc.
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    clientConnection = new Connection(`${origin}/api/rpc`, "confirmed");
   }
   return clientConnection;
 }
