@@ -52,13 +52,16 @@ export function PhantomHint() {
   return (
     <div
       role="alert"
-      className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+      className="rounded-xl border border-warn/35 bg-warn/5 px-4 py-3 text-sm leading-relaxed text-warn"
     >
-      <p className="font-medium">
-        Phantom extension not detected in this browser — connecting would redirect to phantom.app
-        instead of your extension.
+      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
+        Phantom not detected
       </p>
-      <ul className="mt-1 list-disc pl-4">
+      <p className="mt-1 text-paper/80">
+        The Phantom extension was not detected in this browser — connecting would redirect to
+        phantom.app instead of your extension.
+      </p>
+      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-paper/70">
         <li>
           Install Phantom for Brave (Brave/Chrome Web Store), then fully reload http://localhost:3000.
         </li>

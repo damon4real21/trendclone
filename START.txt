@@ -62,25 +62,37 @@ WHAT HAPPENS WHEN YOU CLICK CLONE
 ---------------------------------
 1. A dialog opens: you enter the amount of SOL you want to put into
    the pool (the token side is fixed at 90% of supply).
-2. The server builds TWO unsigned transactions. Your private keys never
+2. You click "Review & confirm" — a confirmation step shows the
+   ORIGINAL token's mint address (copyable), the estimated total SOL
+   cost (your liquidity + Raydium's 0.15 SOL pool-creation fee +
+   ~0.05 SOL rent/network-fee buffer), your wallet balance, and a
+   warning that this creates a SEPARATE, UNAFFILIATED token. Your
+   wallet balance is checked here: if it is too low the launch button
+   stays disabled and the UI says INSUFFICIENT FUNDS. Any RPC/API
+   reachability problem is labeled NETWORK instead of showing a raw
+   error. Every clone's on-chain metadata name is forced to carry the
+   "Unofficial" label (e.g. "Unofficial Dogwifhat") so buyers can tell
+   it is a copy — this is enforced, not optional.
+3. The server builds TWO unsigned transactions. Your private keys never
    touch the server:
-     Phase 1 — creates your token: mint account + SPL metadata
-               (same name/symbol as the original, immutable) +
-               renounces freeze and mint authority + mints the 1 billion
-               tokens to you. The clone's metadata URI points at the
-               ORIGINAL coin's metadata, so its logo image is carried
-               over automatically — the clone dialog previews the image
-               before you launch. (Graduated-tab coins: their original
-               metadata JSON URI is resolved server-side via Helius DAS;
-               if that fails, the clone falls back to the CDN image URL
-               directly. No platform ever hosts or re-uploads your
-               image.)
-     Phase 2 — creates the Raydium CPMM pool: 900 million tokens plus
-               your SOL as initial liquidity. The pool is live for
-               trading the moment it confirms.
-3. Phantom pops up: you sign (phase 1 also needs an ephemeral mint
+      Phase 1 — creates your token: mint account + SPL metadata
+                (name carries the enforced "Unofficial" label, symbol
+                as entered, immutable) + renounces freeze and mint
+                authority + mints the 1 billion tokens to you. The
+                clone's metadata URI points at the ORIGINAL coin's
+                metadata, so its logo image is carried over
+                automatically — the clone dialog previews the image
+                before you launch. (Graduated-tab coins: their original
+                metadata JSON URI is resolved server-side via Helius DAS;
+                if that fails, the clone falls back to the CDN image URL
+                directly. No platform ever hosts or re-uploads your
+                image.)
+      Phase 2 — creates the Raydium CPMM pool: 900 million tokens plus
+                your SOL as initial liquidity. The pool is live for
+                trading the moment it confirms.
+4. Phantom pops up: you sign (phase 1 also needs an ephemeral mint
    keypair — the dialog handles that automatically).
-4. Both transactions are sent and confirmed on-chain. The clone then
+5. Both transactions are sent and confirmed on-chain. The clone then
    appears in the "Migrated clones" section on the dashboard within
    seconds.
 

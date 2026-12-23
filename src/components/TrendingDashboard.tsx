@@ -2,23 +2,36 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import type { GraduatedCoin, GraduatedSnapshot } from "@/lib/pumpfun/graduated";
 import type { TrendingCategory, TrendingCoin, TrendingSnapshot } from "@/lib/pumpfun/trending";
+import { classifyCloneError } from "@/lib/client/errors";
 import { CloneDialog } from "./CloneDialog";
 import { GraduatedTable } from "./GraduatedTable";
 import { MigratedClones } from "./MigratedClones";
 import { PhantomHint } from "./PhantomHint";
+import { ErrorBanner, TableSkeleton } from "./states";
 import { TrendingTable } from "./TrendingTable";
 
 const POLL_MS = 15_000;
 
 type TabId = TrendingCategory | "marketcap";
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "trending", label: "Trending" },
-  { id: "new", label: "New" },
-  { id: "marketcap", label: "Top Market Cap" },
+const TABS: { id: TabId; label: string; hint: string }[] = [
+  {
+    id: "trending",
+    label: "Trending",
+    hint: "Live pump.fun launches — last 30 min, SOL-quoted",
+  },
+  {
+    id: "new",
+    label: "New",
+    hint: "Freshest pump.fun launches — last 30 min, SOL-quoted",
+  },
+  {
+    id: "marketcap",
+    label: "Top Market Cap",
+    hint: "Graduated pump.fun coins (PumpSwap) — market cap band via GeckoTerminal",
+  },
 ];
 
 export function TrendingDashboard() {
@@ -43,7 +56,7 @@ export function TrendingDashboard() {
       }
       setFetchError(null);
     } catch (err) {
-      setFetchError(err instanceof Error ? err.message : String(err));
+      setFetchError(classifyCloneError(err));
     }
   }, []);
 
@@ -56,64 +69,67 @@ export function TrendingDashboard() {
     };
   }, [category, load]);
 
+  const activeTab = TABS.find((t) => t.id === category) ?? TABS[0];
+  const loading =
+    category === "marketcap" ? graduated === null : snapshot === null;
+
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <h2 className="text-base font-semibold">
-            {category === "marketcap"
-              ? "Graduated pump.fun coins (PumpSwap) — market cap band via GeckoTerminal"
-              : "Live pump.fun launches — last 30 min, SOL-quoted"}
-          </h2>
-          <div className="flex items-center gap-3 text-sm">
-            {TABS.map((tab) => (
+        <nav
+          aria-label="Coin feeds"
+          className="inline-flex rounded-lg border border-edge bg-panel p-1"
+        >
+          {TABS.map((tab) => {
+            const active = category === tab.id;
+            return (
               <button
                 key={tab.id}
                 type="button"
+                aria-current={active ? "page" : undefined}
                 onClick={() => setCategory(tab.id)}
                 className={
-                  category === tab.id
-                    ? "font-semibold text-black dark:text-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+                  active
+                    ? "rounded-md bg-accent px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink shadow-[0_0_18px_-4px_rgb(201_250_75/0.55)]"
+                    : "rounded-md px-4 py-1.5 font-mono text-xs uppercase tracking-[0.1em] text-fog transition-colors hover:bg-raise hover:text-paper"
                 }
               >
                 {tab.label}
               </button>
-            ))}
-          </div>
-        </div>
-        <WalletMultiButton />
+            );
+          })}
+        </nav>
+        <p className="flex items-center gap-2 text-xs text-fog">
+          <span className="relative flex h-2 w-2" aria-hidden>
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+          </span>
+          {activeTab.hint}
+        </p>
       </div>
+
       {!connected && (
-        <p className="text-sm text-zinc-500">
-          Connect Phantom to launch clones. Users pay Solana network fees, rent and Raydium&apos;s
-          pool-creation fee from their own wallet — there is no platform fee and no payment logic
+        <div className="rounded-lg border border-edge bg-panel px-4 py-3 text-sm leading-relaxed text-fog">
+          <span className="font-medium text-paper">Wallet not connected.</span> Connect Phantom
+          (top right) to launch clones. You pay Solana network fees, rent and Raydium&apos;s
+          pool-creation fee from your own wallet — there is no platform fee and no payment logic
           in TrendClone.
-        </p>
+        </div>
       )}
+
       <PhantomHint />
+
       {category !== "marketcap" && snapshot?.lastError && (
-        <p
-          role="alert"
-          className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
-        >
-          {snapshot.lastError}
-        </p>
+        <ErrorBanner tone="warn" message={snapshot.lastError} />
       )}
       {category === "marketcap" && graduated?.lastError && (
-        <p
-          role="alert"
-          className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
-        >
-          {graduated.lastError}
-        </p>
+        <ErrorBanner tone="warn" message={graduated.lastError} />
       )}
-      {fetchError && (
-        <p className="text-sm text-red-600 dark:text-red-400">
-          failed to load: {fetchError}
-        </p>
-      )}
-      {category === "marketcap" ? (
+      {fetchError && <ErrorBanner message={fetchError} />}
+
+      {loading ? (
+        <TableSkeleton rows={8} />
+      ) : category === "marketcap" ? (
         graduated && (
           <GraduatedTable
             coins={graduated.coins}
@@ -124,6 +140,7 @@ export function TrendingDashboard() {
       ) : (
         snapshot && <TrendingTable coins={snapshot.coins} onClone={setSelected} />
       )}
+
       {selected && (
         <CloneDialog
           coin={selected}
@@ -131,6 +148,7 @@ export function TrendingDashboard() {
           onLaunched={() => setMigratedKey((k) => k + 1)}
         />
       )}
+
       <MigratedClones refreshKey={migratedKey} />
     </section>
   );

@@ -1,7 +1,10 @@
 "use client";
 
 import type { TrendingCoin } from "@/lib/pumpfun/trending";
+import { solscanAccountUrl } from "@/lib/links";
+import { CopyAddress } from "./CopyAddress";
 import { CoinImage } from "./CoinImage";
+import { EmptyState } from "./states";
 
 function solFromBaseUnits(value: string): string {
   let v: bigint;
@@ -26,6 +29,19 @@ function short(addr: string): string {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
 }
 
+const TH =
+  "px-3 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fog";
+const cloneBtn =
+  "rounded-md bg-accent px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-ink transition hover:bg-accent-hot disabled:opacity-40";
+
+function MayhemBadge() {
+  return (
+    <span className="shrink-0 rounded border border-warn/40 bg-warn/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-warn">
+      mayhem
+    </span>
+  );
+}
+
 export function TrendingTable({
   coins,
   onClone,
@@ -35,74 +51,143 @@ export function TrendingTable({
 }) {
   if (coins.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-zinc-500">
-        No coins yet. The indexer listens for new pump.fun launches and fills within a few minutes
-        of server start.
-      </p>
+      <EmptyState
+        title="No coins yet"
+        body="The indexer listens for new pump.fun launches and fills within a few minutes of server start."
+      />
     );
   }
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-zinc-50 text-xs uppercase text-zinc-500 dark:bg-zinc-900">
-          <tr>
-            <th className="px-3 py-2">#</th>
-            <th className="px-3 py-2">Name</th>
-            <th className="px-3 py-2">Symbol</th>
-            <th className="px-3 py-2">SOL raised</th>
-            <th className="px-3 py-2">Age</th>
-            <th className="px-3 py-2">Creator</th>
-            <th className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {coins.map((coin, i) => (
-            <tr
-              key={coin.mint}
-              className="border-t border-zinc-100 dark:border-zinc-800"
-            >
-              <td className="px-3 py-2 text-zinc-400">{i + 1}</td>
-              <td className="px-3 py-2" title={coin.mint}>
-                <span className="flex items-center gap-2">
-                  <CoinImage image={coin.image} symbol={coin.symbol} />
-                  <span className="max-w-40 truncate font-medium">{coin.name || "(unnamed)"}</span>
-                  {coin.isMayhemMode && (
-                    <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-900 dark:text-amber-200">
-                      mayhem
+    <>
+      {/* desktop table */}
+      <div className="hidden max-h-[68vh] overflow-auto rounded-xl border border-edge bg-panel md:block">
+        <table className="w-full text-left text-sm">
+          <thead className="sticky top-0 z-10 bg-raise/95 backdrop-blur-sm">
+            <tr className="border-b border-edge">
+              <th className={`${TH} text-right`}>#</th>
+              <th className={TH}>Token</th>
+              <th className={TH}>Symbol</th>
+              <th className={`${TH} text-right`}>SOL raised</th>
+              <th className={`${TH} text-right`}>Age</th>
+              <th className={TH}>Creator</th>
+              <th className={`${TH} text-right`} />
+            </tr>
+          </thead>
+          <tbody>
+            {coins.map((coin, i) => (
+              <tr
+                key={coin.mint}
+                className="group border-b border-edge/50 transition-colors last:border-b-0 hover:bg-raise/60"
+              >
+                <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-fog">
+                  {i + 1}
+                </td>
+                <td className="px-3 py-2.5" title={coin.mint}>
+                  <span className="flex items-center gap-2.5">
+                    <CoinImage image={coin.image} symbol={coin.symbol} />
+                    <span className="max-w-44 truncate font-medium text-paper">
+                      {coin.name || "(unnamed)"}
                     </span>
-                  )}
+                    {coin.isMayhemMode && <MayhemBadge />}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 font-mono text-xs text-fog">{coin.symbol}</td>
+                <td className="px-3 py-2.5 text-right font-mono text-sm tabular-nums text-paper">
+                  {solFromBaseUnits(coin.realQuoteReserves)}
+                  <span className="ml-1 text-[10px] text-fog">SOL</span>
+                </td>
+                <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-fog">
+                  {ageLabel(coin.ageMs)}
+                </td>
+                <td className="px-3 py-2.5">
+                  <span className="flex items-center gap-2">
+                    <CopyAddress
+                      value={coin.creator}
+                      className="font-mono text-xs text-fog transition-colors hover:text-accent"
+                    >
+                      {short(coin.creator)}
+                    </CopyAddress>
+                    <a
+                      className="text-fog transition-colors hover:text-accent"
+                      href={solscanAccountUrl(coin.creator)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="View creator on Solscan"
+                      aria-label="View creator on Solscan"
+                    >
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden
+                      >
+                        <path d="M7 17 17 7M7 7h10v10" />
+                      </svg>
+                    </a>
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 text-right">
+                  <button type="button" onClick={() => onClone(coin)} className={cloneBtn}>
+                    Clone
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* mobile cards */}
+      <ul className="space-y-2.5 md:hidden">
+        {coins.map((coin) => (
+          <li
+            key={coin.mint}
+            className="rounded-xl border border-edge bg-panel p-4 transition-colors hover:border-edge2"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-3">
+                <CoinImage image={coin.image} symbol={coin.symbol} size={40} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-paper">
+                    {coin.name || "(unnamed)"}
+                  </span>
+                  <span className="mt-0.5 block font-mono text-[11px] text-fog">
+                    {coin.symbol} · {ageLabel(coin.ageMs)}
+                  </span>
                 </span>
-              </td>
-              <td className="px-3 py-2">{coin.symbol}</td>
-              <td className="px-3 py-2 tabular-nums">
-                {solFromBaseUnits(coin.realQuoteReserves)}
-              </td>
-              <td className="px-3 py-2 tabular-nums text-zinc-500">
-                {ageLabel(coin.ageMs)}
-              </td>
-              <td className="px-3 py-2">
-                <a
-                  className="text-blue-600 hover:underline dark:text-blue-400"
-                  href={`https://solscan.io/account/${coin.creator}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block font-mono text-sm tabular-nums text-accent">
+                  {solFromBaseUnits(coin.realQuoteReserves)}
+                </span>
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-fog">
+                  SOL raised
+                </span>
+              </span>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-edge/60 pt-3">
+              <span className="flex items-center gap-2">
+                {coin.isMayhemMode && <MayhemBadge />}
+                <CopyAddress
+                  value={coin.creator}
+                  className="font-mono text-[11px] text-fog transition-colors hover:text-accent"
                 >
                   {short(coin.creator)}
-                </a>
-              </td>
-              <td className="px-3 py-2">
-                <button
-                  type="button"
-                  onClick={() => onClone(coin)}
-                  className="rounded bg-black px-3 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-white dark:text-black dark:hover:bg-zinc-300"
-                >
-                  Clone
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                </CopyAddress>
+              </span>
+              <button type="button" onClick={() => onClone(coin)} className={cloneBtn}>
+                Clone
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

@@ -10,7 +10,9 @@ import {
   solscanAccountUrl,
   solscanTokenUrl,
 } from "@/lib/links";
+import { CopyAddress } from "./CopyAddress";
 import { LiquidityDialog } from "./LiquidityDialog";
+import { ErrorBanner } from "./states";
 
 function ageLabel(ageMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(ageMs / 1000));
@@ -25,7 +27,9 @@ function short(addr: string): string {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
 }
 
-const linkClass = "text-blue-600 hover:underline dark:text-blue-400";
+const TH =
+  "px-3 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fog";
+const linkClass = "text-accent underline-offset-2 hover:underline";
 
 export function MigratedClones({ refreshKey }: { refreshKey: number }) {
   const [records, setRecords] = useState<CloneRecord[] | null>(null);
@@ -55,73 +59,86 @@ export function MigratedClones({ refreshKey }: { refreshKey: number }) {
   }, [refreshKey]);
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-base font-semibold">
-        Migrated clones — live on Raydium CPMM, no bonding curve
+    <section className="space-y-3 pt-2">
+      <h2 className="flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-paper">
+        <span className="h-px w-6 bg-accent" aria-hidden />
+        Migrated clones
+        <span className="font-sans text-[11px] font-normal normal-case tracking-normal text-fog">
+          live on Raydium CPMM — no bonding curve
+        </span>
       </h2>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">failed to load clones: {error}</p>}
+      {error && <ErrorBanner message={`failed to load clones: ${error}`} />}
       {records !== null && records.length === 0 && (
-        <p className="py-6 text-center text-sm text-zinc-500">
-          No migrated clones yet. Every clone lands directly on a Raydium CPMM pool — born
-          migrated, tradable immediately. 90% of supply is pooled, your wallet keeps 10%.
-        </p>
+        <div className="rounded-xl border border-dashed border-edge2 bg-panel/60 px-6 py-10 text-center">
+          <p className="text-sm leading-relaxed text-fog">
+            No migrated clones yet. Every clone lands directly on a Raydium CPMM pool — born
+            migrated, tradable immediately. 90% of supply is pooled, your wallet keeps 10%.
+          </p>
+        </div>
       )}
       {records !== null && records.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+        <div className="overflow-x-auto rounded-xl border border-edge bg-panel">
           <table className="w-full text-left text-sm">
-            <thead className="bg-zinc-50 text-xs uppercase text-zinc-500 dark:bg-zinc-900">
-              <tr>
-                <th className="px-3 py-2">Name</th>
-                <th className="px-3 py-2">Symbol</th>
-                <th className="px-3 py-2">Mint</th>
-                <th className="px-3 py-2">CPMM pool</th>
-                <th className="px-3 py-2">Creator</th>
-                <th className="px-3 py-2">Age</th>
-                <th className="px-3 py-2">Track</th>
-                <th className="px-3 py-2" />
+            <thead className="bg-raise/60">
+              <tr className="border-b border-edge">
+                <th className={TH}>Name</th>
+                <th className={TH}>Symbol</th>
+                <th className={TH}>Mint</th>
+                <th className={TH}>CPMM pool</th>
+                <th className={TH}>Creator</th>
+                <th className={`${TH} text-right`}>Age</th>
+                <th className={TH}>Track</th>
+                <th className={`${TH} text-right`} />
               </tr>
             </thead>
             <tbody>
               {records.map((r) => (
-                <tr key={`${r.mint}-${r.poolId}`} className="border-t border-zinc-100 dark:border-zinc-800">
-                  <td className="max-w-36 truncate px-3 py-2 font-medium" title={r.mint}>
+                <tr
+                  key={`${r.mint}-${r.poolId}`}
+                  className="border-b border-edge/50 transition-colors last:border-b-0 hover:bg-raise/60"
+                >
+                  <td className="max-w-36 truncate px-3 py-2.5 font-medium text-paper" title={r.mint}>
                     {r.name || "(unnamed)"}
                   </td>
-                  <td className="px-3 py-2">{r.symbol}</td>
-                  <td className="px-3 py-2">
-                    <a
-                      className={linkClass}
-                      href={solscanTokenUrl(r.mint)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {short(r.mint)}
-                    </a>
+                  <td className="px-3 py-2.5 font-mono text-xs text-fog">{r.symbol}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="flex items-center gap-1.5">
+                      <a
+                        className={`${linkClass} font-mono text-xs`}
+                        href={solscanTokenUrl(r.mint)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {short(r.mint)}
+                      </a>
+                      <CopyAddress value={r.mint} className="text-fog transition-colors hover:text-accent" />
+                    </span>
                   </td>
-                  <td className="px-3 py-2">
-                    <a
-                      className={linkClass}
-                      href={solscanAccountUrl(r.poolId)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {short(r.poolId)}
-                    </a>
+                  <td className="px-3 py-2.5">
+                    <span className="flex items-center gap-1.5">
+                      <a
+                        className={`${linkClass} font-mono text-xs`}
+                        href={solscanAccountUrl(r.poolId)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {short(r.poolId)}
+                      </a>
+                      <CopyAddress value={r.poolId} className="text-fog transition-colors hover:text-accent" />
+                    </span>
                   </td>
-                  <td className="px-3 py-2">
-                    <a
-                      className={linkClass}
-                      href={solscanAccountUrl(r.wallet)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                  <td className="px-3 py-2.5">
+                    <CopyAddress
+                      value={r.wallet}
+                      className="font-mono text-xs text-fog transition-colors hover:text-accent"
                     >
                       {short(r.wallet)}
-                    </a>
+                    </CopyAddress>
                   </td>
-                  <td className="px-3 py-2 tabular-nums text-zinc-500">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-fog">
                     {nowMs !== null ? ageLabel(nowMs - new Date(r.creationDate).getTime()) : "…"}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs">
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px]">
                     <a className={linkClass} href={dexscreenerUrl(r.poolId)} target="_blank" rel="noopener noreferrer">
                       DexScreener
                     </a>{" "}
@@ -138,11 +155,11 @@ export function MigratedClones({ refreshKey }: { refreshKey: number }) {
                       Raydium
                     </a>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => setManaging(r)}
-                      className="rounded bg-black px-3 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-white dark:text-black dark:hover:bg-zinc-300"
+                      className="rounded-md border border-edge2 px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-paper transition hover:border-accent-dim hover:text-accent"
                     >
                       Manage liquidity
                     </button>

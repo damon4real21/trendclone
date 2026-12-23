@@ -49,7 +49,9 @@ export async function waitForConfirmed(signature: string, timeoutMs = 180_000): 
     const entry = res.value[0];
     if (entry) {
       if (entry.err) {
-        throw new Error("transaction failed on chain");
+        // include the on-chain error so the UI classifier can tell, e.g.,
+        // insufficient-funds rejections apart from generic failures
+        throw new Error(`transaction failed on chain: ${JSON.stringify(entry.err)}`);
       }
       if (entry.confirmationStatus === "confirmed" || entry.confirmationStatus === "finalized") {
         return;

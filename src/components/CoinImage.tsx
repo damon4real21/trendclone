@@ -18,7 +18,7 @@ export function CoinImage({
     return (
       <span
         style={style}
-        className="flex shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300"
+        className="flex shrink-0 items-center justify-center rounded-full border border-edge2 bg-raise font-mono text-[11px] font-semibold text-fog"
       >
         {letter}
       </span>
@@ -36,7 +36,7 @@ export function CoinImage({
       decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="shrink-0 rounded-full bg-zinc-100 object-cover dark:bg-zinc-800"
+      className="shrink-0 rounded-full border border-edge bg-raise object-cover"
     />
   );
 }
