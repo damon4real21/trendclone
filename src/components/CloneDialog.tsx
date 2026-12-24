@@ -85,6 +85,7 @@ export function CloneDialog({
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [ackRevoked, setAckRevoked] = useState(false);
   const [balanceSol, setBalanceSol] = useState<number | null>(null);
   const [sent, setSent] = useState<{ mint: string; poolId: string; txIds: string[] } | null>(
     null
@@ -523,6 +524,42 @@ export function CloneDialog({
                 {coin.mint}
               </a>
             </p>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={ackRevoked}
+              onClick={() => setAckRevoked((v) => !v)}
+              className={`flex w-full items-start gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors ${
+                ackRevoked
+                  ? "border-accent-dim bg-accent/5"
+                  : "border-edge bg-raise/50 hover:border-edge2"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${
+                  ackRevoked ? "bg-accent" : "bg-edge2"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4 w-4 rounded-full transition-all ${
+                    ackRevoked ? "left-[18px] bg-ink" : "left-0.5 bg-fog"
+                  }`}
+                />
+              </span>
+              <span className="text-xs leading-relaxed text-fog">
+                <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-paper">
+                  Renounce authorities — required
+                </span>
+                <span className="mt-1 block">
+                  I understand this launch{" "}
+                  <strong className="text-paper">permanently renounces mint &amp; freeze authority</strong>{" "}
+                  and makes the metadata <strong className="text-paper">immutable</strong>. This is
+                  irreversible — no one, not even me, can mint more tokens, freeze accounts, or edit
+                  the name/symbol/URI after launch.
+                </span>
+              </span>
+            </button>
             {error && (
               <p role="alert" className="rounded-lg border border-danger/35 bg-danger/5 px-3.5 py-2.5 text-xs leading-relaxed text-danger">
                 {error}
@@ -540,7 +577,12 @@ export function CloneDialog({
               <button
                 type="button"
                 onClick={() => void goToConfirm()}
-                disabled={busy || !connected}
+                disabled={busy || !connected || !ackRevoked}
+                title={
+                  connected && !ackRevoked
+                    ? "Turn on the renounce-authorities switch to continue"
+                    : undefined
+                }
                 className="rounded-lg bg-accent px-5 py-2 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink transition hover:bg-accent-hot disabled:opacity-40"
               >
                 {busy ? "Checking…" : connected ? "Review & confirm" : "Connect wallet"}

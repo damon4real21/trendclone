@@ -1,0 +1,31 @@
+TRENDCLONE — QUICK START
+========================
+
+1. API key: put this line in  C:\opencode\.env.local  (real key required):
+
+       HELIUS_API_KEY=your_real_key_here
+
+2. Install dependencies (first time only, from C:\opencode\trendclone):
+
+       npm install --registry=https://registry.npmjs.org
+
+   (The default npm mirror on this machine is slow — always pass the flag.)
+
+3. Start the dev server (from C:\opencode\trendclone):
+
+       npm run dev
+
+4. Open http://localhost:3000 in your browser.
+
+5. Connect Phantom (top-right), wait a few minutes for the trending feed
+   to fill, then click Clone on any coin.
+
+Useful commands (from C:\opencode\trendclone):
+
+   npm run lint        eslint
+   npm run typecheck   next typegen + tsc --noEmit
+   npm run build       production build
+
+   Run lint first, then typecheck — both must pass.
+
+Full guide (what we built, clone flow, supply policy): see START.txt
