@@ -230,6 +230,8 @@ export function CloneDialog({
             txIds: [sig1, sig2],
             creationDate: new Date().toISOString(),
             isMigrated: true,
+            pooledSol: solUi,
+            pooledTokens: POOLED_TOKEN_UI,
           }),
         });
       } catch {

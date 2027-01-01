@@ -11,6 +11,10 @@ export interface CloneRecord {
   txIds: string[];
   creationDate: string;
   isMigrated: boolean;
+  /** Initial pool deposit recorded at launch (optional — older records lack
+   * these, and the liquidity panel degrades gracefully without them). */
+  pooledSol?: number;
+  pooledTokens?: number;
 }
 
 const DATA_FILE = resolve(/*turbopackIgnore: true*/ process.cwd(), "data", "user-data.ndjson");

@@ -88,6 +88,87 @@ export async function buildAddLiquidityTx(input: AddLiquidityInput): Promise<Add
   };
 }
 
+export interface LpPositionResult {
+  poolId: string;
+  hasLp: boolean;
+  /** User's LP balance, human-readable. */
+  lpBalanceUi: string;
+  /** User's share of the pool's LP supply, percent (2 decimals). */
+  lpPercentOfPool: string;
+  solReserveUi: string;
+  tokenReserveUi: string;
+  tokenMint: string;
+  tokenDecimals: number;
+  /** What the LP balance is worth at current reserves (100%, pre-slippage). */
+  valueSolUi: string;
+  valueTokenUi: string;
+}
+
+// Read-only LP position snapshot: balance, pool share, reserves, and the
+// withdrawable value of the position at current reserves. CPMM fees accrue
+// into the pool reserves, so the value-vs-deposit delta is the LP's fee
+// earnings (combined with any price move) — there is no separate fee claim.
+export async function getLpPosition(
+  userPubkey: PublicKey,
+  poolId: string
+): Promise<LpPositionResult> {
+  const { poolInfo, rpcData } = await loadCpmmPool(userPubkey, poolId);
+
+  const lpMint = new PublicKey(poolInfo.lpMint.address);
+  const lpDecimals = poolInfo.lpMint.decimals;
+  const [lpAta] = PublicKey.findProgramAddressSync(
+    [userPubkey.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), lpMint.toBuffer()],
+    ASSOCIATED_TOKEN_PROGRAM_ID
+  );
+  const lpAccount = await getServerConnection().getAccountInfo(lpAta, "confirmed");
+
+  const aIsSol = poolInfo.mintA.address === SOL_MINT;
+  const tokenDecimals = aIsSol ? poolInfo.mintB.decimals : poolInfo.mintA.decimals;
+  const tokenMint = aIsSol ? poolInfo.mintB.address : poolInfo.mintA.address;
+  const solReserve = aIsSol ? rpcData.baseReserve : rpcData.quoteReserve;
+  const tokenReserve = aIsSol ? rpcData.quoteReserve : rpcData.baseReserve;
+  const lpSupply = rpcData.lpAmount;
+
+  if (!lpAccount) {
+    return {
+      poolId,
+      hasLp: false,
+      lpBalanceUi: "0",
+      lpPercentOfPool: "0",
+      solReserveUi: formatUi(solReserve, SOL_DECIMALS),
+      tokenReserveUi: formatUi(tokenReserve, tokenDecimals),
+      tokenMint,
+      tokenDecimals,
+      valueSolUi: "0",
+      valueTokenUi: "0",
+    };
+  }
+
+  const { amount: lpBalance } = AccountLayout.decode(Buffer.from(lpAccount.data));
+  const lpRaw = new BN(lpBalance.toString());
+  let valueSol = new BN(0);
+  let valueToken = new BN(0);
+  let percentBp = "0";
+  if (lpSupply.gt(new BN(0))) {
+    valueSol = solReserve.mul(lpRaw).div(lpSupply);
+    valueToken = tokenReserve.mul(lpRaw).div(lpSupply);
+    percentBp = lpRaw.mul(new BN(10_000)).div(lpSupply).toString();
+  }
+
+  return {
+    poolId,
+    hasLp: true,
+    lpBalanceUi: formatUi(lpRaw, lpDecimals),
+    lpPercentOfPool: percentBp === "0" ? "0" : (Number(percentBp) / 100).toFixed(2),
+    solReserveUi: formatUi(solReserve, SOL_DECIMALS),
+    tokenReserveUi: formatUi(tokenReserve, tokenDecimals),
+    tokenMint,
+    tokenDecimals,
+    valueSolUi: formatUi(valueSol, SOL_DECIMALS),
+    valueTokenUi: formatUi(valueToken, tokenDecimals),
+  };
+}
+
 export interface WithdrawLiquidityInput {
   userPubkey: PublicKey;
   poolId: string;

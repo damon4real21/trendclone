@@ -12,6 +12,8 @@ const recordSchema = z.object({
   txIds: z.array(z.string().min(32).max(128)).max(4),
   creationDate: z.string().min(1).max(64),
   isMigrated: z.literal(true),
+  pooledSol: z.number().positive().optional(),
+  pooledTokens: z.number().positive().optional(),
 });
 
 export async function GET(req: Request): Promise<Response> {

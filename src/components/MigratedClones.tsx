@@ -36,10 +36,13 @@ export function MigratedClones({ refreshKey }: { refreshKey: number }) {
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [managing, setManaging] = useState<CloneRecord | null>(null);
+  const [manualKey, setManualKey] = useState(0);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let stopped = false;
     const load = async () => {
+      setBusy(true);
       try {
         const res = await fetch("/api/user-data", { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -50,23 +53,42 @@ export function MigratedClones({ refreshKey }: { refreshKey: number }) {
         setError(null);
       } catch (err) {
         if (!stopped) setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        if (!stopped) setBusy(false);
       }
     };
     void load();
     return () => {
       stopped = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, manualKey]);
 
   return (
     <section className="space-y-3 pt-2">
-      <h2 className="flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-paper">
-        <span className="h-px w-6 bg-accent" aria-hidden />
-        Migrated clones
-        <span className="font-sans text-[11px] font-normal normal-case tracking-normal text-fog">
-          live on Raydium CPMM — no bonding curve
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-[0.16em] text-paper">
+          <span className="h-px w-6 bg-accent" aria-hidden />
+          Migrated clones
+          <span className="font-sans text-[11px] font-normal normal-case tracking-normal text-fog">
+            live on Raydium CPMM — no bonding curve
+          </span>
+        </h2>
+        <span className="flex items-center gap-2.5">
+          {nowMs !== null && (
+            <span className="font-mono text-[10px] tabular-nums text-fog">
+              updated {new Date(nowMs).toLocaleTimeString()}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setManualKey((k) => k + 1)}
+            disabled={busy}
+            className="rounded-md border border-edge2 px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-paper transition hover:border-accent-dim hover:text-accent disabled:opacity-40"
+          >
+            {busy ? "Refreshing…" : "Refresh"}
+          </button>
         </span>
-      </h2>
+      </div>
       {error && <ErrorBanner message={`failed to load clones: ${error}`} />}
       {records !== null && records.length === 0 && (
         <div className="rounded-xl border border-dashed border-edge2 bg-panel/60 px-6 py-10 text-center">
